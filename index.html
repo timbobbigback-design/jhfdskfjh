@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calculator Buddy</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#141c31;--line:#293653;--text:#edf3ff;--muted:#9aabc8;--accent:#7c9cff;--good:#62d6a4}
+*{box-sizing:border-box}body{margin:0;font:15px system-ui, sans-serif;background:radial-gradient(circle at 20% 0,#1c2a50 0,transparent 40%),var(--bg);color:var(--text);min-height:100vh}
+main{max-width:1000px;margin:auto;padding:32px 18px}.brand{font-size:14px;letter-spacing:.12em;text-transform:uppercase;color:#b7c8ff;font-weight:700}
+h1{font-size:clamp(28px,5vw,42px);margin:12px 0 8px}.sub{color:var(--muted);margin:0 0 26px;line-height:1.6}
+.panel{background:#121b2fdd;border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 18px 60px #0005}
+.center{max-width:430px;margin:45px auto;text-align:center}.display{background:#080e1c;border:1px solid var(--line);border-radius:12px;padding:17px;font-size:30px;letter-spacing:.22em;min-height:68px;margin:18px 0}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.keys button{font-size:20px;padding:15px}
+button{border:1px solid #3a4b70;background:#202d49;color:var(--text);border-radius:11px;padding:11px 15px;font-weight:650;cursor:pointer}
+button:hover{filter:brightness(1.2)}button.primary{background:var(--accent);border-color:var(--accent);color:#07112b}button:disabled{opacity:.45;cursor:not-allowed}
+.note{font-size:12px;color:var(--muted);line-height:1.5;margin-top:15px}
+.app{display:none}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.grid{display:grid;grid-template-columns:1.35fr .8fr;gap:16px}.screen{background:#070b13;border:1px solid var(--line);border-radius:14px;min-height:260px;display:grid;place-items:center;overflow:hidden}
+video{width:100%;height:100%;max-height:520px;object-fit:contain}.placeholder{color:var(--muted);padding:30px;text-align:center}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:13px}.status{color:var(--good);font-size:13px}.chat{min-height:260px;display:flex;flex-direction:column}.chatlog{flex:1;min-height:180px;white-space:pre-wrap;color:var(--muted);line-height:1.5}.askrow{display:flex;gap:8px}.askrow input{min-width:0;flex:1}
+input{background:#080e1c;border:1px solid var(--line);border-radius:10px;padding:12px;color:var(--text);font:inherit}
+small{color:var(--muted)}.hidden{display:none}
+@media(max-width:720px){.grid{grid-template-columns:1fr}.center{margin:20px auto}}
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">Calculator Buddy</div>
+  <section id="lock" class="panel center">
+    <h1>Calculator</h1>
+    <p class="sub">Simple calculator</p>
+    <div id="display" class="display" aria-live="polite">____</div>
+    <div class="keys" id="keys">
+      <button data-key="1">1</button><button data-key="2">2</button><button data-key="3">3</button>
+      <button data-key="4">4</button><button data-key="5">5</button><button data-key="6">6</button>
+      <button data-key="7">7</button><button data-key="8">8</button><button data-key="9">9</button>
+      <button data-key="clear">C</button><button data-key="0">0</button><button data-key="enter">↵</button>
+    </div>
+    <p id="lockmsg" class="note"> </p>
+  </section>
+
+  <section id="app" class="app">
+    <div class="top"><div><h1>Calculator Buddy</h1><p class="sub">Share a screen you choose, then ask questions about a captured frame.</p></div><span id="status" class="status">● Not sharing</span></div>
+    <div class="grid">
+      <section class="panel">
+        <h2>Your screen</h2>
+        <div class="screen" id="screenbox"><div class="placeholder">Your shared screen preview will appear here.</div></div>
+        <div class="actions">
+          <button class="primary" id="share">Share my screen</button>
+          <button id="stop" disabled>Stop sharing</button>
+          <button id="capture" disabled>Solve this page</button>
+        </div>
+        <p class="note">Chrome will ask you to choose a tab, window, or entire screen. You can stop sharing at any time.</p>
+      </section>
+      <section class="panel chat">
+        <h2>Ask the AI</h2>
+        <div id="chatlog" class="chatlog">Hi! Share your screen and capture a frame. Then ask me about what is visible.</div>
+        <div class="askrow"><input id="question" placeholder="Ask about your screenshot…" /><button class="primary" id="ask">Ask</button></div>
+        <p class="note">AI analysis needs a server endpoint at <code>/api/analyze</code>. Only the captured frame is sent for analysis when you press Solve this page and an AI backend is connected.</p>
+      </section>
+    </div>
+  </section>
+</main>
+<script>
+const lock=document.getElementById('lock'), app=document.getElementById('app');
+const display=document.getElementById('display'), lockmsg=document.getElementById('lockmsg');
+let code='';
+function render(){display.textContent=code.padEnd(4,'0');}
+document.getElementById('keys').addEventListener('click',e=>{
+ const k=e.target.dataset.key;if(!k)return;
+ if(k==='clear'){code='';lockmsg.textContent=' ';}
+ else if(k==='enter'){if(code==='0000'){lock.style.display='none';app.style.display='block';}else{code='';lockmsg.textContent=' ';}}
+ else if(code.length<4)code+=k;
+ render();
+});
+let stream=null,lastFrame=null;
+const video=document.createElement('video');video.autoplay=true;video.muted=true;video.playsInline=true;
+const status=document.getElementById('status'), share=document.getElementById('share'), stop=document.getElementById('stop'), capture=document.getElementById('capture');
+function stopShare(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;document.getElementById('screenbox').innerHTML='<div class="placeholder">Sharing stopped. Start again whenever you are ready.</div>';status.textContent='● Not sharing';stop.disabled=true;capture.disabled=true;share.disabled=false;}
+share.onclick=async()=>{try{stream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});video.srcObject=stream;document.getElementById('screenbox').replaceChildren(video);status.textContent='● Sharing is on';stop.disabled=false;capture.disabled=false;share.disabled=true;stream.getVideoTracks()[0].addEventListener('ended',stopShare);}catch(err){status.textContent='● Screen share cancelled';}};
+stop.onclick=stopShare;
+capture.onclick=async()=>{if(!stream||!video.videoWidth)return;const c=document.createElement('canvas');c.width=video.videoWidth;c.height=video.videoHeight;c.getContext('2d').drawImage(video,0,0);lastFrame=c.toDataURL('image/jpeg',.82);const log=document.getElementById('chatlog');log.textContent='Looking at the shared page…';try{const r=await fetch('/api/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:'Solve this page. Read the visible question or task and explain the answer step by step. If multiple questions are visible, address them in order.',image:lastFrame})});if(!r.ok)throw new Error('AI endpoint unavailable');const data=await r.json();log.textContent=data.answer||'The AI service returned no answer.';}catch(err){log.textContent='I captured the shared page. To solve it with AI, connect an AI backend at /api/analyze. The preview and capture work, but AI solving is not connected yet.';}};
+document.getElementById('ask').onclick=async()=>{
+ const q=document.getElementById('question').value.trim(), log=document.getElementById('chatlog');
+ if(!q)return;if(!lastFrame){log.textContent='Capture a frame first, then ask your question.';return;}
+ log.textContent='Sending your question and captured frame to the configured AI service…';
+ try{const r=await fetch('/api/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q,image:lastFrame})});
+ if(!r.ok)throw new Error('AI endpoint is not configured (HTTP '+r.status+').');
+ const data=await r.json();log.textContent=data.answer||'The AI service returned no answer.';
+ }catch(err){log.textContent='AI is not connected yet. The screen-sharing preview and screenshot capture work, but to get AI answers you need to connect a private backend at /api/analyze. Your screenshot has not been analyzed.';}
+};
+document.getElementById('question').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('ask').click();});
+</script>
+</body>
+</html>
