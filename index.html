@@ -88,7 +88,7 @@ document.getElementById('ask').onclick=async()=>{
  try{const r=await fetch('/api/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q,image:lastFrame})});
  if(!r.ok)throw new Error('AI endpoint is not configured (HTTP '+r.status+').');
  const data=await r.json();log.textContent=data.answer||'The AI service returned no answer.';
- }catch(err){log.textContent='AI is not connected yet. The screen-sharing preview and screenshot capture work, but to get AI answers you need to connect a private backend at /api/analyze. Your screenshot has not been analyzed.';}
+}catch(err)}log.textContent='Error: '+err.message;}
 };
 document.getElementById('question').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('ask').click();});
 </script>
